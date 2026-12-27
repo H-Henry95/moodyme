@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body>
+<title>MoodyMe</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one column "tape" — mood selector on top, the chosen mood's tracklist below like a cassette J-card */
+:root {
+  --hue: 265;
+  --bg: hsl(250 30% 97%);
+  --surface: hsl(250 30% 100%);
+  --ink: hsl(250 25% 12%);
+  --muted: hsl(250 10% 42%);
+  --line: hsl(250 18% 88%);
+  --accent: hsl(var(--hue) 70% 44%);
+  --accent-soft: hsl(var(--hue) 80% 94%);
+  --on-accent: #fff;
+  --display: "Unbounded", "Arial Black", system-ui, sans-serif;
+  --body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: hsl(250 22% 8%);
+    --surface: hsl(250 20% 12%);
+    --ink: hsl(250 20% 94%);
+    --muted: hsl(250 10% 66%);
+    --line: hsl(250 15% 22%);
+    --accent: hsl(var(--hue) 85% 72%);
+    --accent-soft: hsl(var(--hue) 40% 20%);
+    --on-accent: hsl(250 30% 10%);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: hsl(250 22% 8%);
+  --surface: hsl(250 20% 12%);
+  --ink: hsl(250 20% 94%);
+  --muted: hsl(250 10% 66%);
+  --line: hsl(250 15% 22%);
+  --accent: hsl(var(--hue) 85% 72%);
+  --accent-soft: hsl(var(--hue) 40% 20%);
+  --on-accent: hsl(250 30% 10%);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.5;
+  transition: background .3s;
+}
+.wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  padding-block: 32px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid;
+  gap: 28px;
+}
+header { display: grid; gap: 6px; }
+h1 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(2rem, 7vw, 3rem);
+  letter-spacing: -0.02em;
+  margin: 0;
+  line-height: 1;
+}
+h1 span { color: var(--accent); transition: color .3s; }
+.tagline { margin: 0; color: var(--muted); max-width: 48ch; }
+
+.label {
+  font-family: var(--mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+.moods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 480px) { .moods { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mood {
+  --h: 265;
+  appearance: none;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 14px 12px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  transition: border-color .2s, transform .15s, background .2s;
+}
+.mood:hover { border-color: hsl(var(--h) 60% 60%); transform: translateY(-1px); }
+.mood:focus-visible { outline: 3px solid hsl(var(--h) 70% 55%); outline-offset: 2px; }
+.mood .emoji { font-size: 22px; line-height: 1; }
+.mood .name { font-weight: 600; margin-top: 6px; line-height: 1.25; }
+.mood .sub { font-size: 12.5px; color: var(--muted); }
+.mood[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tape {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.tape-head {
+  padding: 20px 20px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+}
+.tape-head > div { min-width: 0; }
+.side {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.tape-head h2 {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 1.5rem;
+  margin: 4px 0 2px;
+  text-wrap: balance;
+}
+.tape-head p { margin: 0; color: var(--muted); font-size: 14px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn {
+  appearance: none;
+  font: 500 13px var(--body);
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+  border: 1.5px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible, .play:focus-visible, .chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 20px 16px;
+  border-bottom: 1.5px dashed var(--line);
+}
+.chip {
+  appearance: none;
+  font: 500 12.5px var(--body);
+  border-radius: 999px;
+  padding: 5px 11px;
+  cursor: pointer;
+  border: 1.5px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+.chip .n { font-family: var(--mono); font-size: 11px; opacity: .8; margin-left: 3px; }
+.chip:hover { color: var(--ink); border-color: var(--accent); }
+.chip[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+ol.tracks { list-style: none; margin: 0; padding: 6px 0; }
+.track {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+}
+.track + .track { border-top: 1px solid var(--line); }
+.num {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.meta { min-width: 0; }
+.title { font-weight: 600; overflow-wrap: anywhere; }
+.artist { color: var(--muted); font-size: 13.5px; overflow-wrap: anywhere; }
+.genre {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin-left: 6px;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  font: 500 13px var(--body);
+  color: var(--on-accent);
+  background: var(--accent);
+  padding: 7px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.play svg { width: 12px; height: 12px; fill: currentColor; }
+.play:hover { filter: brightness(1.08); }
+@media (max-width: 420px) {
+  .play .txt { display: none; }
+  .play { padding: 9px; }
+}
+.fresh {
+  border-bottom: 1.5px dashed var(--line);
+  padding: 14px 0 6px;
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+.fresh-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 0 20px 4px;
+}
+.fresh-head h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 1rem;
+}
+.fresh-head .updated { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.fresh .track + .track { border-top-color: color-mix(in srgb, var(--line) 70%, transparent); }
+.badge-new {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .08em;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: 4px;
+  padding: 2px 5px;
+  justify-self: start;
+}
+.left { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-left: 6px; white-space: nowrap; }
+.fresh-empty { margin: 0; padding: 4px 20px 10px; color: var(--muted); font-size: 13.5px; }
+.foot {
+  margin: 0;
+  padding: 12px 20px 16px;
+  border-top: 1.5px dashed var(--line);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--bg);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.fade { animation: fade .35s ease both; }
+@keyframes fade { from { opacity: .3; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .fade { animation: none; }
+  * { transition: none !important; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Moody<span>Me</span></h1>
+    <p class="tagline">Pick how you feel. Get a mixed-genre playlist you can play on YouTube Music.</p>
+  </header>
+
+  <section aria-labelledby="pick-label">
+    <p class="label" id="pick-label">How are you feeling?</p>
+    <div class="moods" id="moods"></div>
+  </section>
+
+  <section class="tape" aria-live="polite">
+    <div class="tape-head">
+      <div>
+        <div class="side" id="side">Side A</div>
+        <h2 id="mood-title">Chill</h2>
+        <p id="mood-desc"></p>
+      </div>
+      <div class="actions">
+        <button class="btn" id="shuffle" type="button">Shuffle</button>
+        <button class="btn" id="copy" type="button">Copy list</button>
+      </div>
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="Filter by genre"></div>
+    <div class="fresh" id="fresh">
+      <div class="fresh-head">
+        <h3>Fresh drops</h3>
+        <span class="updated" id="updated">Songs leave 1 month after release</span>
+      </div>
+      <ol class="tracks" id="fresh-tracks"></ol>
+      <p class="fresh-empty" id="fresh-empty">Loading new releases…</p>
+    </div>
+    <ol class="tracks" id="tracks"></ol>
+    <p class="foot">Each Play button opens a YouTube Music search for that song. Fresh drops are new releases; each one leaves the app one month after its release date.</p>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const MOODS = [
+  { id: "chill", name: "Chill", emoji: "🌊", hue: 190, sub: "Easy, sunny, slow",
+    desc: "Low effort, good vibes. For a lazy afternoon.",
+    songs: [
+      ["Electric Feel", "MGMT", "Indie"], ["Feels Like We Only Go Backwards", "Tame Impala", "Indie"],
+      ["Coffee", "beabadoobee", "Indie"],
+      ["Best Part", "Daniel Caesar ft. H.E.R.", "R&B"], ["Location", "Khalid", "R&B"],
+      ["Pink + White", "Frank Ocean", "R&B"],
+      ["Banana Pancakes", "Jack Johnson", "Acoustic"], ["Riptide", "Vance Joy", "Acoustic"],
+      ["Better Together", "Jack Johnson", "Acoustic"],
+      ["Sunflower", "Post Malone & Swae Lee", "Pop"], ["Golden", "Harry Styles", "Pop"],
+      ["Sunday Morning", "Maroon 5", "Pop"],
+      ["Three Little Birds", "Bob Marley & The Wailers", "Reggae"],
+      ["Is This Love", "Bob Marley & The Wailers", "Reggae"], ["Santeria", "Sublime", "Reggae"],
+      ["Dreams", "Fleetwood Mac", "Rock"], ["Here Comes the Sun", "The Beatles", "Rock"],
+      ["Island in the Sun", "Weezer", "Rock"] ] },
+  { id: "turnup", name: "Turn-Up", emoji: "🔥", hue: 12, sub: "Gym, game day, go",
+    desc: "Turn it up. For workouts and big moments.",
+    songs: [
+      ["Lose Yourself", "Eminem", "Hip-Hop"], ["HUMBLE.", "Kendrick Lamar", "Hip-Hop"],
+      ["SICKO MODE", "Travis Scott", "Hip-Hop"], ["Not Like Us", "Kendrick Lamar", "Hip-Hop"],
+      ["X Gon' Give It to Ya", "DMX", "Hip-Hop"],
+      ["Thunderstruck", "AC/DC", "Rock"], ["Eye of the Tiger", "Survivor", "Rock"],
+      ["Believer", "Imagine Dragons", "Rock"], ["Bodies", "Drowning Pool", "Rock"],
+      ["Titanium", "David Guetta ft. Sia", "EDM"], ["Levels", "Avicii", "EDM"],
+      ["Turn Down for What", "DJ Snake & Lil Jon", "EDM"],
+      ["Gasolina", "Daddy Yankee", "Latin"], ["Tití Me Preguntó", "Bad Bunny", "Latin"],
+      ["Danza Kuduro", "Don Omar & Lucenzo", "Latin"],
+      ["Uptown Funk", "Mark Ronson ft. Bruno Mars", "Pop"], ["Run the World (Girls)", "Beyoncé", "Pop"],
+      ["DDU-DU DDU-DU", "BLACKPINK", "K-Pop"] ] },
+  { id: "rough", name: "One of those Days..", emoji: "🌧️", hue: 220, sub: "Feel it all",
+    desc: "For when you need a good cry or some company.",
+    songs: [
+      ["Someone Like You", "Adele", "Pop"], ["drivers license", "Olivia Rodrigo", "Pop"],
+      ["Someone You Loved", "Lewis Capaldi", "Pop"], ["when the party's over", "Billie Eilish", "Pop"],
+      ["The Night We Met", "Lord Huron", "Indie"], ["Skinny Love", "Bon Iver", "Indie"],
+      ["Liability", "Lorde", "Indie"],
+      ["Fix You", "Coldplay", "Rock"], ["Creep", "Radiohead", "Rock"], ["Everybody Hurts", "R.E.M.", "Rock"],
+      ["Back to Black", "Amy Winehouse", "R&B"], ["Ivy", "Frank Ocean", "R&B"], ["Jealous", "Labrinth", "R&B"],
+      ["Hurt", "Johnny Cash", "Country"], ["Whiskey Lullaby", "Brad Paisley ft. Alison Krauss", "Country"],
+      ["The Dance", "Garth Brooks", "Country"],
+      ["Lucid Dreams", "Juice WRLD", "Hip-Hop"], ["Heartless", "Kanye West", "Hip-Hop"] ] },
+  { id: "focus", name: "Focus", emoji: "🎧", hue: 150, sub: "Study and deep work",
+    desc: "Mostly instrumental. Stays out of your way.",
+    songs: [
+      ["Clair de Lune", "Claude Debussy", "Classical"], ["Gymnopédie No. 1", "Erik Satie", "Classical"],
+      ["Nuvole Bianche", "Ludovico Einaudi", "Classical"], ["Experience", "Ludovico Einaudi", "Classical"],
+      ["Comptine d'un autre été", "Yann Tiersen", "Classical"],
+      ["Weightless", "Marconi Union", "Ambient"], ["An Ending (Ascent)", "Brian Eno", "Ambient"],
+      ["1/1", "Brian Eno", "Ambient"],
+      ["Time", "Hans Zimmer", "Film Score"], ["Cornfield Chase", "Hans Zimmer", "Film Score"],
+      ["On the Nature of Daylight", "Max Richter", "Film Score"],
+      ["Avril 14th", "Aphex Twin", "Electronic"], ["Strobe", "deadmau5", "Electronic"],
+      ["Says", "Nils Frahm", "Electronic"], ["Intro", "The xx", "Electronic"],
+      ["So What", "Miles Davis", "Jazz"], ["Blue in Green", "Miles Davis", "Jazz"],
+      ["Peace Piece", "Bill Evans", "Jazz"] ] },
+  { id: "midnight", name: "Midnight Specials", emoji: "🌹", hue: 340, sub: "Date night",
+    desc: "Slow songs for two.",
+    songs: [
+      ["Adorn", "Miguel", "R&B"], ["At Last", "Etta James", "R&B"], ["Let's Get It On", "Marvin Gaye", "R&B"],
+      ["Earned It", "The Weeknd", "R&B"], ["Snooze", "SZA", "R&B"],
+      ["Die With A Smile", "Lady Gaga & Bruno Mars", "Pop"], ["Lover", "Taylor Swift", "Pop"],
+      ["Perfect", "Ed Sheeran", "Pop"], ["Thinking Out Loud", "Ed Sheeran", "Pop"],
+      ["Until I Found You", "Stephen Sanchez", "Pop"],
+      ["Tennessee Whiskey", "Chris Stapleton", "Country"], ["Die a Happy Man", "Thomas Rhett", "Country"],
+      ["Propuesta Indecente", "Romeo Santos", "Latin"], ["Hero", "Enrique Iglesias", "Latin"],
+      ["Can't Help Falling in Love", "Elvis Presley", "Classics"], ["La Vie en rose", "Édith Piaf", "Classics"],
+      ["Something", "The Beatles", "Classics"], ["Kiss Me", "Sixpence None the Richer", "Classics"] ] },
+  { id: "throwback", name: "Throwback", emoji: "📼", hue: 42, sub: "2000s singalongs",
+    desc: "Songs everyone in the car knows the words to.",
+    songs: [
+      ["Toxic", "Britney Spears", "Pop"], ["Since U Been Gone", "Kelly Clarkson", "Pop"],
+      ["Party in the U.S.A.", "Miley Cyrus", "Pop"], ["Complicated", "Avril Lavigne", "Pop"],
+      ["In Da Club", "50 Cent", "Hip-Hop"], ["Gold Digger", "Kanye West ft. Jamie Foxx", "Hip-Hop"],
+      ["Hot in Herre", "Nelly", "Hip-Hop"], ["Low", "Flo Rida ft. T-Pain", "Hip-Hop"],
+      ["Hey Ya!", "OutKast", "Hip-Hop"],
+      ["Crazy in Love", "Beyoncé ft. JAY-Z", "R&B"], ["Yeah!", "Usher ft. Lil Jon & Ludacris", "R&B"],
+      ["Umbrella", "Rihanna ft. JAY-Z", "R&B"],
+      ["Mr. Brightside", "The Killers", "Rock"], ["Seven Nation Army", "The White Stripes", "Rock"],
+      ["Hey There Delilah", "Plain White T's", "Rock"],
+      ["Hips Don't Lie", "Shakira ft. Wyclef Jean", "Latin"], ["Suavemente", "Elvis Crespo", "Latin"],
+      ["I Gotta Feeling", "The Black Eyed Peas", "Dance"] ] }
+];
+
+const $ = (id) => document.getElementById(id);
+let current = MOODS[0];
+let genre = "All";
+let order = [];
+
+const ytm = (t, a) => "https://music.youtube.com/search?q=" + encodeURIComponent(t + " " + a);
+const esc = (s) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function genresOf(mood) {
+  const counts = {};
+  mood.songs.forEach(s => { counts[s[2]] = (counts[s[2]] || 0) + 1; });
+  return counts;
+}
+
+function renderMoods() {
+  $("moods").innerHTML = MOODS.map(m => `
+    <button class="mood" type="button" id="mood-${m.id}" data-id="${m.id}" style="--h:${m.hue}"
+      aria-pressed="${m.id === current.id}">
+      <span class="emoji" aria-hidden="true">${m.emoji}</span>
+      <span class="name">${esc(m.name)}</span>
+      <span class="sub">${m.sub}</span>
+    </button>`).join("");
+}
+
+function renderFilters() {
+  const counts = genreCounts(current);
+  const chips = [["All", current.songs.length + freshFor(current).length], ...Object.entries(counts)];
+  $("filters").innerHTML = chips.map(([g, n]) => `
+    <button class="chip" type="button" data-genre="${esc(g)}" aria-pressed="${g === genre}">
+      ${esc(g)}<span class="n">${n}</span>
+    </button>`).join("");
+}
+
+function renderTape() {
+  document.documentElement.style.setProperty("--hue", current.hue);
+  $("mood-title").textContent = current.name;
+  $("mood-desc").textContent = current.desc;
+  const nGenres = Object.keys(genresOf(current)).length;
+  $("side").textContent = genre === "All"
+    ? `Side A · ${order.length} tracks · ${nGenres} genres`
+    : `Side A · ${order.length} ${genre} tracks`;
+  $("tracks").innerHTML = order.map(([t, a, g], i) => `
+    <li class="track fade" style="animation-delay:${i * 20}ms">
+      <span class="num">${String(i + 1).padStart(2, "0")}</span>
+      <div class="meta">
+        <div class="title">${esc(t)}</div>
+        <div class="artist">${esc(a)}<span class="genre">${esc(g)}</span></div>
+      </div>
+      <a class="play" href="${ytm(t, a)}" target="_blank" rel="noopener" aria-label="Play ${esc(t)} on YouTube Music">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z"/></svg><span class="txt">Play</span>
+      </a>
+    </li>`).join("");
+}
+
+/* ---- Weekly new releases (filled every Friday by a scheduled task) ---- */
+const DAY = 86400000;
+const MAX_AGE_DAYS = 30;
+let releases = [];        // [{title, artist, genre, mood, released}]
+let freshState = "loading"; // loading | ready | offline | unavailable
+let lastUpdated = "";
+
+function parseDay(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+function daysLeft(released) {
+  const d = parseDay(released);
+  if (!d) return -1;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return MAX_AGE_DAYS - Math.round((today - d) / DAY);
+}
+function freshFor(mood) {
+  return releases
+    .filter(r => r.mood === mood.id && daysLeft(r.released) >= 0)
+    .sort((a, b) => (b.released || "").localeCompare(a.released || ""));
+}
+function genreCounts(mood) {
+  const counts = genresOf(mood);
+  freshFor(mood).forEach(r => { counts[r.genre] = (counts[r.genre] || 0) + 1; });
+  return counts;
+}
+const fmtDay = (s) => {
+  const d = parseDay(s);
+  return d ? d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+};
+
+function renderFresh() {
+  const list = freshFor(current).filter(r => genre === "All" || r.genre === genre);
+  $("updated").textContent = lastUpdated ? `Updated ${fmtDay(lastUpdated)} · songs leave 1 month after release` : "Songs leave 1 month after release";
+  $("fresh-tracks").innerHTML = list.map(r => {
+    const left = daysLeft(r.released);
+    return `
+    <li class="track fade">
+      <span class="badge-new">NEW</span>
+      <div class="meta">
+        <div class="title">${esc(String(r.title))}</div>
+        <div class="artist">${esc(String(r.artist))}<span class="genre">${esc(String(r.genre))}</span><span class="left">out ${fmtDay(r.released)} · ${left === 0 ? "last day" : left + "d left"}</span></div>
+      </div>
+      <a class="play" href="${ytm(String(r.title), String(r.artist))}" target="_blank" rel="noopener" aria-label="Play ${esc(String(r.title))} on YouTube Music">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z"/></svg><span class="txt">Play</span>
+      </a>
+    </li>`;
+  }).join("");
+  const empty = $("fresh-empty");
+  if (list.length) { empty.hidden = true; return; }
+  empty.hidden = false;
+  empty.textContent =
+    freshState === "loading" ? "Loading new releases…" :
+    freshState === "offline" ? "Can't reach the new releases right now. The rest of the playlist still works." :
+    freshState === "unavailable" ? "New releases show up here when you're signed in to Claude." :
+    genre !== "All" ? `No new ${genre} releases for this mood right now.` :
+    "No new releases for this mood right now.";
+}
+
+async function startReleases() {
+  const db = window.claude ? await window.claude.use("db") : null;
+  if (!db) { freshState = "unavailable"; renderFresh(); return; }
+  const timer = setTimeout(() => { if (freshState === "loading") { freshState = "offline"; renderFresh(); } }, 10000);
+  db.collection("releases").onSnapshot((snap) => {
+    releases = snap.docs.map(d => d.data() || {}).filter(r => r.title && r.artist && r.mood);
+    if (!snap.metadata || !snap.metadata.fromCache) { clearTimeout(timer); }
+    freshState = "ready";
+    renderFilters();
+    renderFresh();
+  }, () => { clearTimeout(timer); freshState = "offline"; renderFresh(); });
+  db.doc("meta/status").onSnapshot((snap) => {
+    const d = snap.exists ? snap.data() : null;
+    lastUpdated = d && d.lastUpdated ? String(d.lastUpdated) : "";
+    renderFresh();
+  }, () => {});
+}
+
+function setGenre(g) {
+  genre = g;
+  order = current.songs.filter(s => g === "All" || s[2] === g);
+  renderFilters();
+  renderTape();
+  renderFresh();
+}
+
+function pick(id) {
+  current = MOODS.find(m => m.id === id) || MOODS[0];
+  try { localStorage.setItem("moodyme-mood", current.id); } catch (e) {}
+  renderMoods();
+  setGenre("All");
+}
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { el.hidden = true; }, 1600);
+}
+
+$("moods").addEventListener("click", (e) => {
+  const b = e.target.closest(".mood");
+  if (b) pick(b.dataset.id);
+});
+
+$("filters").addEventListener("click", (e) => {
+  const c = e.target.closest(".chip");
+  if (c) setGenre(c.dataset.genre);
+});
+
+$("shuffle").addEventListener("click", () => {
+  order = order.slice();
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  renderTape();
+  toast("Shuffled");
+});
+
+$("copy").addEventListener("click", () => {
+  const head = genre === "All" ? `${current.name} playlist` : `${current.name} playlist (${genre})`;
+  const text = head + "\n" + order.map(([t, a, g], i) => `${i + 1}. ${t} – ${a} [${g}]`).join("\n");
+  const done = () => toast("Copied to clipboard");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text));
+  } else fallbackCopy(text);
+});
+
+function fallbackCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  ta.remove();
+  toast(ok ? "Copied to clipboard" : "Couldn't copy. Select the list and copy it manually.");
+}
+
+let saved = null;
+try { saved = localStorage.getItem("moodyme-mood"); } catch (e) {}
+pick(saved || "chill");
+startReleases();
+</script>
+
+</body>
+</html>
