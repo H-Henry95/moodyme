@@ -531,7 +531,7 @@ function renderFresh() {
   empty.textContent =
     freshState === "loading" ? "Loading new releases…" :
     freshState === "offline" ? "Can't reach the new releases right now. The rest of the playlist still works." :
-    freshState === "unavailable" ? "New releases show up here when you're signed in to Claude." :
+    freshState === "unavailable" ? "Fresh drops aren't connected in this static demo. The playlist library still works." :
     genre !== "All" ? `No new ${genre} releases for this mood right now.` :
     "No new releases for this mood right now.";
 }

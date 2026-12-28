@@ -8,7 +8,7 @@ MoodyMe is a mood-based music discovery app that turns a selected feeling into a
 
 - Choose from six mood-based playlists
 - Filter tracks by genre
-- Discover a rotating fresh-drops section
+- Optional fresh-drops feed with 30-day release expiry
 - Open song searches directly in YouTube Music
 - Responsive layout with light and dark themes
 - Remember the selected mood in browser `localStorage`
@@ -38,4 +38,4 @@ Upload `index.html` to any static host. On Vercel, use the repository root with 
 
 ## Data and external services
 
-Only the selected mood is stored locally. Play buttons open YouTube Music searches in a new tab; playback and music availability are handled by YouTube Music.
+Only the selected mood is stored locally. Play buttons open YouTube Music searches in a new tab; playback and music availability are handled by YouTube Music. The static demo uses its built-in playlist library; the optional fresh-drops feed requires a compatible releases data source and is not connected in this deployment.
